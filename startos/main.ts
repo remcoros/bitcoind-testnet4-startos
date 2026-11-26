@@ -15,6 +15,8 @@ import {
   GetBlockchainInfo,
   GetNetworkInfo,
   i2pControlPort,
+  peerPortOnion,
+  peerPortOnionLoopback,
   rootDir,
   rpccookiefile,
   rpcPort,
@@ -133,7 +135,8 @@ export const main = sdk.setupMain(async ({ effects }) => {
     return { cancel: false }
   })
 
-  const bitcoinArgs: string[] = [`-onion=${torSocks}`]
+  // The StartOS Tor service owns the onion address and forwards inbound peers.
+  const bitcoinArgs: string[] = [`-onion=${torSocks}`, '-listenonion=0']
 
   if (reindexBlockchain) {
     bitcoinArgs.push('-reindex')
@@ -290,6 +293,26 @@ export const main = sdk.setupMain(async ({ effects }) => {
         },
       },
       requires: ['nocow', 'clean-chainstate-old'],
+    })
+    // Onion peers reach bitcoind from 127.0.0.1, the one source Core never discourages as a whole.
+    .addDaemon('onion-relay', {
+      subcontainer: bitcoindSub,
+      exec: {
+        command: [
+          'socat',
+          `TCP6-LISTEN:${peerPortOnion},fork,reuseaddr,ipv6only=0`,
+          `TCP:127.0.0.1:${peerPortOnionLoopback}`,
+        ],
+      },
+      ready: {
+        display: null,
+        fn: () =>
+          sdk.healthCheck.checkPortListening(effects, peerPortOnion, {
+            successMessage: 'Onion relay is listening',
+            errorMessage: 'Onion relay is not listening',
+          }),
+      },
+      requires: [],
     })
     .addOneshot('publish-rpc', {
       subcontainer: null,

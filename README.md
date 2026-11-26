@@ -41,7 +41,7 @@ Configuration actions read and merge `bitcoin.conf`, preserving unknown keys and
 
 ## Dependencies
 
-Tor is optional. It becomes required when onion connectivity is selected or an onion peer address is configured. Its SOCKS endpoint is resolved through the StartOS bridge. Losing Tor does not change an explicit `onlynet` restriction into unrestricted networking.
+Tor is optional. The package requires Tor `0.4.9.17:4` or later when Onlynet includes onion or the **Peer** interface advertises an onion address. Its SOCKS endpoint is resolved through the StartOS bridge. Losing Tor does not change an explicit `onlynet` restriction into unrestricted networking.
 
 ## Network Access and Interfaces
 
@@ -54,6 +54,14 @@ StartOS controls where exported interfaces are reachable. The package keeps its 
 | I2P console (`i2p-console`) | 7070           | Assigned by StartOS     | Optional router console                                 |
 
 Private bindings without exported interfaces provide direct RPC/REST on host `rpc-local`, port 58432, whitelisted P2P on `peer-local`, port 58334, and, when enabled, ZMQ on host `zmq`: hash and raw block notifications on 38332, transaction and sequence notifications on 38333. ZMQ has no authentication and carries the node's own transactions as it broadcasts them, so it never gets an exported interface. Dependent services should resolve these through StartOS rather than inventing hostnames or assuming host ports.
+
+StartOS Tor manages the **Peer** interface's onion addresses. The package disables Bitcoin Core's automatic onion service with `-listenonion=0`. Core uses Tor SOCKS for outbound onion peers.
+
+At initialization the package asks Tor to forward the **Peer** interface's onion connections to port 58335 on the `peer` host. Tor keeps each hostname and uses the original binding's preferred external port, 48333 for Testnet4. An existing onion on a different port can move to 48333. The `onion-relay` daemon uses `socat` to pass connections to the Bitcoin subcontainer's loopback listener at `127.0.0.1:58336=onion`. Core recognizes peers on this listener as onion peers and withholds its public IP announcement from them. The 58335 binding has no exported interface and is reachable by other services on the shared StartOS bridge.
+
+Core sees every relayed connection as originating from `127.0.0.1` and exempts those connections from automatic discouragement. An explicit ban covering that address blocks all relayed peers. To disconnect one connection via RPC, use `disconnectnode` with the peer ID.
+
+If target registration fails, the init log records the failure. Bitcoin retries when the Tor manifest changes or Bitcoin initializes again. The package clears its saved target on uninstall and rollback. While registration is pending or the relay binding is missing or disabled, Tor can forward to the ordinary peer listener if that binding is enabled and exported. Bitcoin can announce its public IP address to peers arriving through that path.
 
 The exported RPC proxy forwards generated `rpcauth` credentials and follows cookie rotation. On pruned nodes it can fetch missing blocks from peers; archival nodes use ordinary forwarding. The public RPC interface does not expose Bitcoin's unauthenticated REST API. ZMQ listens on IPv6 with dual-stack support.
 
@@ -109,7 +117,7 @@ startos_managed_env_vars: []
 dependencies: [tor]
 interfaces:
   rpc: { type: api, port: 48332 }
-  peer: { type: p2p, port: 58333 }
+  peer: { type: p2p, port: 58333 } # Tor forwards to the bridge-only relay on 58335
   # zmq: no interface; 38332 and 38333 bridge-only, bound only when ZMQ is enabled
   i2p-console: { type: ui, port: 7070 }
 actions:
