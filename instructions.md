@@ -28,7 +28,7 @@ Open the **RPC Interface** to find the connection address. Use **Generate RPC Us
 
 Optional Tor and I2P networking can be managed under **Peer Settings**.
 
-To accept incoming Bitcoin connections over Tor, add a Tor address to the **Peer** interface. The StartOS Tor service manages that address.
+To accept incoming Bitcoin connections over Tor, use Tor 0.4.9.17:4 or later and add a Tor address to the **Peer** interface.
 
 ## Checking readiness
 
