@@ -28,6 +28,8 @@ Open the **RPC Interface** to find the connection address. Use **Generate RPC Us
 
 Optional Tor and I2P networking can be managed under **Peer Settings**.
 
+To accept incoming Bitcoin connections over Tor, use Tor 0.4.9.17:4 or later and add a Tor address to the **Peer** interface.
+
 ## Checking readiness
 
 **Blockchain Sync** tracks the chain, while **Index Sync** tracks indexes used by connected services. A synced chain can still have an index catching up. **Peers** shows the current connection counts. If another service needs an index, wait for that index to finish before using it.
