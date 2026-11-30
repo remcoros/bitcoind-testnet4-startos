@@ -57,6 +57,8 @@ Private bindings without exported interfaces provide direct RPC/REST on host `rp
 
 StartOS Tor manages the **Peer** interface's onion addresses. The package disables Bitcoin Core's automatic onion service with `-listenonion=0`. Core uses Tor SOCKS for outbound onion peers.
 
+`bitcoin.conf` enforces `discover=0`, which keeps bitcoind from announcing the IP its peers see it at: it would pair that IP with the container port 58333 rather than the host's 48333. The node advertises a clearnet address only through `externalip`, which carries the published port.
+
 At initialization the package asks Tor to forward the **Peer** interface's onion connections to port 58335 on the `peer` host. Tor keeps each hostname and uses the original binding's preferred external port, 48333 for Testnet4. An existing onion on a different port can move to 48333. The `onion-relay` daemon uses `socat` to pass connections to the Bitcoin subcontainer's loopback listener at `127.0.0.1:58336=onion`. Core recognizes peers on this listener as onion peers and withholds its public IP announcement from them. The 58335 binding has no exported interface and is reachable by other services on the shared StartOS bridge.
 
 Core sees every relayed connection as originating from `127.0.0.1` and exempts those connections from automatic discouragement. An explicit ban covering that address blocks all relayed peers. To disconnect one connection via RPC, use `disconnectnode` with the peer ID.
