@@ -4,21 +4,26 @@ import { sdk } from '../sdk'
 import { VersionInfo } from '@start9labs/start-sdk'
 
 export const current = VersionInfo.of({
-  version: '32.1:1',
+  version: '32.1:2',
   releaseNotes: {
-    en_US: `- Bitcoin announces only its onion address to peers routed through the dedicated onion listener. This requires Tor 0.4.9.17:4 or later. If Tor falls back to the ordinary Peer listener, Bitcoin can announce its public IP address to those peers.
+    en_US: `- Bitcoin advertises a clearnet address to other nodes only when one is published on the Peer interface.
+- Bitcoin announces only its onion address to peers routed through the dedicated onion listener. This requires Tor 0.4.9.17:4 or later. If Tor falls back to the ordinary Peer listener, Bitcoin can announce its public IP address to those peers.
 - Existing Peer onion hostnames are kept. Tor can move an onion address on a different port to 48333. Check the **Peer** interface and update any saved or shared addresses that changed.
 - If you are updating from before 32.1:0 and set blockmaxweight below blockreservedweight, raise or remove blockmaxweight before updating so Bitcoin can start.`,
-    es_ES: `- Bitcoin solo anuncia su dirección onion a los pares que llegan a través del puerto de escucha dedicado a onion. Esto requiere Tor 0.4.9.17:4 o posterior. Si Tor vuelve a usar el puerto de escucha habitual de la interfaz de pares, Bitcoin puede anunciar su IP pública a esos pares.
+    es_ES: `- Bitcoin anuncia una dirección clearnet a otros nodos solo cuando hay una publicada en la interfaz Peer.
+- Bitcoin solo anuncia su dirección onion a los pares que llegan a través del puerto de escucha dedicado a onion. Esto requiere Tor 0.4.9.17:4 o posterior. Si Tor vuelve a usar el puerto de escucha habitual de la interfaz de pares, Bitcoin puede anunciar su IP pública a esos pares.
 - Se conservan los nombres de host onion de la interfaz de pares. Tor puede cambiar al 48333 el puerto de una dirección onion que usaba otro. Revisa la interfaz de pares y actualiza las direcciones guardadas o compartidas que hayan cambiado.
 - Si actualizas desde una versión anterior a 32.1:0 y configuraste blockmaxweight por debajo de blockreservedweight, aumenta o elimina blockmaxweight antes de actualizar para que Bitcoin pueda arrancar.`,
-    de_DE: `- Bitcoin gibt Peers, die über den eigenen Onion-Listener hereinkommen, nur seine Onion-Adresse bekannt. Dafür ist Tor 0.4.9.17:4 oder neuer erforderlich. Wenn Tor auf den normalen Peer-Listener zurückfällt, kann Bitcoin diesen Peers seine öffentliche IP-Adresse mitteilen.
+    de_DE: `- Bitcoin gibt anderen Knoten nur dann eine Clearnet-Adresse bekannt, wenn auf der Peer-Schnittstelle eine veröffentlicht ist.
+- Bitcoin gibt Peers, die über den eigenen Onion-Listener hereinkommen, nur seine Onion-Adresse bekannt. Dafür ist Tor 0.4.9.17:4 oder neuer erforderlich. Wenn Tor auf den normalen Peer-Listener zurückfällt, kann Bitcoin diesen Peers seine öffentliche IP-Adresse mitteilen.
 - Bestehende Onion-Hostnamen der Peer-Schnittstelle bleiben erhalten. Tor kann eine Onion-Adresse mit einem anderen Port auf 48333 umstellen. Prüfen Sie die Peer-Schnittstelle und aktualisieren Sie geänderte Adressen, die Sie gespeichert oder weitergegeben haben.
 - Wenn Sie von einer Version vor 32.1:0 aktualisieren und blockmaxweight unter blockreservedweight eingestellt haben, erhöhen oder entfernen Sie blockmaxweight vor dem Update, damit Bitcoin starten kann.`,
-    pl_PL: `- Bitcoin ogłasza tylko swój adres onion węzłom obsługiwanym przez dedykowany port onion. Wymaga to Tora w wersji 0.4.9.17:4 lub nowszej. Jeśli Tor przekieruje ruch na zwykły port połączeń z węzłami, Bitcoin może ogłosić tym węzłom swój publiczny adres IP.
+    pl_PL: `- Bitcoin ogłasza innym węzłom adres clearnet tylko wtedy, gdy jest on opublikowany w interfejsie Peer.
+- Bitcoin ogłasza tylko swój adres onion węzłom obsługiwanym przez dedykowany port onion. Wymaga to Tora w wersji 0.4.9.17:4 lub nowszej. Jeśli Tor przekieruje ruch na zwykły port połączeń z węzłami, Bitcoin może ogłosić tym węzłom swój publiczny adres IP.
 - Dotychczasowe nazwy hostów onion interfejsu połączeń z węzłami zostają zachowane. Tor może zmienić inny port adresu onion na 48333. Sprawdź ten interfejs i zaktualizuj zapisane lub udostępnione adresy, które się zmieniły.
 - Jeśli aktualizujesz z wersji wcześniejszej niż 32.1:0 i masz ustawione blockmaxweight poniżej blockreservedweight, zwiększ lub usuń blockmaxweight przed aktualizacją, aby Bitcoin mógł się uruchomić.`,
-    fr_FR: `- Bitcoin annonce uniquement son adresse onion aux pairs qui passent par le port d’écoute dédié à onion. Cela nécessite Tor 0.4.9.17:4 ou une version ultérieure. Si Tor se replie sur le port d’écoute habituel de l’interface des pairs, Bitcoin peut annoncer son adresse IP publique à ces pairs.
+    fr_FR: `- Bitcoin n'annonce une adresse clearnet aux autres nœuds que lorsqu'une adresse est publiée sur l'interface Peer.
+- Bitcoin annonce uniquement son adresse onion aux pairs qui passent par le port d’écoute dédié à onion. Cela nécessite Tor 0.4.9.17:4 ou une version ultérieure. Si Tor se replie sur le port d’écoute habituel de l’interface des pairs, Bitcoin peut annoncer son adresse IP publique à ces pairs.
 - Les noms d’hôte onion de l’interface des pairs sont conservés. Tor peut faire passer au port 48333 une adresse onion qui utilisait un autre port. Vérifiez l’interface des pairs et mettez à jour les adresses enregistrées ou partagées qui ont changé.
 - Si vous mettez à jour depuis une version antérieure à 32.1:0 et avez réglé blockmaxweight en dessous de blockreservedweight, augmentez ou supprimez blockmaxweight avant la mise à jour pour que Bitcoin puisse démarrer.`,
   },
