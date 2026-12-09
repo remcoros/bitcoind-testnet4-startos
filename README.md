@@ -21,7 +21,7 @@ This package runs a Bitcoin testnet4 node independently of the mainnet Bitcoin p
 
 ## Image and Container Runtime
 
-The custom Debian image downloads the upstream Guix-built binaries. The build verifies the archive checksum against attestations from at least five distinct pinned release signers. Bitcoin runs under its normal `bitcoind` executable with a five-minute shutdown allowance.
+The custom Debian image downloads the upstream Guix-built binaries. The build verifies the archive checksum against attestations from at least five distinct pinned release signers. Bitcoin runs `bitcoind` by default and switches to `/opt/bitcoin/libexec/bitcoin-node` when IPC is enabled. Both allow five minutes for shutdown.
 
 Additional images supply the RPC proxy, Python for RPC credential generation, and the embedded I2P router. Bitcoin supports x86_64, aarch64, and riscv64; the I2P image uses emulation where no native image exists.
 
@@ -31,13 +31,21 @@ The `main` volume mounts at `/root/.bitcoin`. It contains `bitcoin.conf` and pac
 
 Keep the volume root and the network directory distinct when diagnosing missing data: the cookie is `/root/.bitcoin/testnet4/.cookie`, and the transaction index is `/root/.bitcoin/testnet4/indexes/txindex`.
 
-**Dependents mount the `public` volume (`rpcVolumeId`), never `main`**, which holds the wallets. The `publish-rpc` oneshot writes `.cookie` (`rpcCookieName`, mode 0600) and `prune` (`rpcPruneName`, Bitcoin's `prune` setting, `0` when unpruned) at the volume root each time `bitcoind` becomes ready, each through a temp file and a rename; the published cookie is removed at the start of every run, so its absence means Bitcoin is down. Mount the volume, never a file in it: a file mount keeps the copy of the start it was made on.
+**RPC dependents mount the `public` volume (`rpcVolumeId`) read-only.** The `publish-rpc` oneshot writes `.cookie` (`rpcCookieName`, mode 0600) and `prune` (`rpcPruneName`, Bitcoin's `prune` setting, `0` when unpruned) at the volume root each time Bitcoin becomes ready, each through a temp file and a rename. The published cookie is removed at the start of every run and stays absent until publication. Mount the directory so the dependent sees replacements after a restart.
+
+**IPC dependents mount only the `ipc` subpath of `main`, read-only.** When IPC is enabled, Bitcoin binds `unix:/root/.bitcoin/ipc/bitcoin-core.sock`. Mounting the directory makes the current socket visible after a restart and leaves the rest of `main`, including wallets, private.
 
 ## File Models
 
 Configuration actions read and merge `bitcoin.conf`, preserving unknown keys and other sections. The package enforces `chain=testnet4` and writes the active network configuration inside `[testnet4]`. A custom parser and writer preserve quotes, backslashes, equals signs, and semicolons as Bitcoin reads them. Text containing a line break or `#` cannot be written as a single Bitcoin configuration value.
 
-`store.json` retains reindex requests and sync-notification state. `i2pd.conf` is a typed model on the I2P volume. Existing I2P bandwidth and transit settings are retained through upgrades; new configurations use the current router defaults.
+Bitcoin Core defaults to 125 peer connections. The package raises explicit values below 40 to leave room for whitelisted connections on `peer-local`.
+
+An empty Connect list disables automatic outbound connections. The model accepts `connect=` and `connect=0` and writes the empty restriction as `noconnect=1`. Hand-written `addnode` entries are preserved while an existing Connect configuration is saved. In a list of mixed directives, `noconnect=1` clears earlier targets and later `connect` entries still apply. Core treats `noconnect=0` as a target. The model preserves it while the visible Connect list is unchanged.
+
+Saving unrelated settings preserves the block filter index's all-types or named `basic` mode.
+
+`store.json` retains reindex requests, sync-notification state, and the IPC setting. `i2pd.conf` is a typed model on the I2P volume. Upgrades retain I2P bandwidth and transit settings. New configurations use the current router defaults.
 
 ## Dependencies
 
@@ -59,7 +67,7 @@ StartOS Tor manages the **Peer** interface's onion addresses. The package disabl
 
 `bitcoin.conf` enforces `discover=0`, which keeps bitcoind from announcing the IP its peers see it at: it would pair that IP with the container port 58333 rather than the host's 48333. The node advertises a clearnet address only through `externalip`, which carries the published port.
 
-At initialization the package asks Tor to forward the **Peer** interface's onion connections to port 58335 on the `peer` host. Tor keeps each hostname and uses the original binding's preferred external port, 48333 for Testnet4. An existing onion on a different port can move to 48333. The `onion-relay` daemon uses `socat` to pass connections to the Bitcoin subcontainer's loopback listener at `127.0.0.1:58336=onion`. Core recognizes peers on this listener as onion peers and withholds its public IP announcement from them. The 58335 binding has no exported interface and is reachable by other services on the shared StartOS bridge.
+At initialization the package asks Tor to forward the **Peer** interface's onion connections to port 58335 on the `peer` host. Tor keeps each hostname and uses the original binding's preferred external port, 48333 for Testnet4. An existing onion on a different port can move to 48333. The `onion-relay` daemon uses `socat` to pass connections to the Bitcoin subcontainer's loopback listener at `127.0.0.1:58336=onion`. `tini -g` sends shutdown signals to the relay and its per-connection children as a group. Core recognizes peers on this listener as onion peers and withholds its public IP announcement from them. The 58335 binding has no exported interface and is reachable by other services on the shared StartOS bridge.
 
 Core sees every relayed connection as originating from `127.0.0.1` and exempts those connections from automatic discouragement. An explicit ban covering that address blocks all relayed peers. To disconnect one connection via RPC, use `disconnectnode` with the peer ID.
 
@@ -69,7 +77,7 @@ The exported RPC proxy forwards generated `rpcauth` credentials and follows cook
 
 ## Installation and First-Run Flow
 
-Initialization seeds defaults, registers interfaces, and resolves dependencies. New installations use a RAM-scaled database cache and batch size; those temporary sync settings are removed after initial synchronization. Storage below 20 GB selects pruning by default. Embedded I2P is enabled by default and can be disabled in Peer Settings.
+Initialization seeds defaults, registers interfaces, and resolves dependencies. New installations use a RAM-scaled database cache and batch size. The package removes those temporary settings after initial synchronization. Storage below 20 GB defaults to pruning and requires a target of at least 550 MiB in Other Settings and dependent Auto-Configure. Pruning disables the transaction index. Embedded I2P is enabled by default and can be disabled in Peer Settings.
 
 Bitcoin starts with the testnet4 configuration and RPC cookie. The proxy starts after Bitcoin's RPC listener becomes available; at the same point `publish-rpc` copies the cookie and the `prune` setting to the `public` volume. Initialization converts older INI-encoded configuration on the version edge without clearing blockchain data or credentials.
 
@@ -77,19 +85,21 @@ Bitcoin starts with the testnet4 configuration and RPC cookie. The proxy starts 
 
 Configuration actions merge their selected settings and restart the daemon when needed. RPC credential actions create or remove `rpcauth` entries; the hidden dependent-service action accepts a provided username/password. Dependent Auto-Configure can alter only its declared configuration fields and cannot overwrite raw authentication or peer settings.
 
-Runtime Information reads network and blockchain RPCs. Reindex Blockchain requests a full rebuild on the next daemon run; Reindex Chainstate rebuilds validation state and is unavailable on pruned nodes. Both can take substantial time. Stopped-service recovery actions remove the testnet peer list or a selected transaction, coinstats, or block-filter index. Index deletion is followed by rebuilding when the corresponding index is enabled.
+Enable IPC (`ipc`, input `{ enableIpc: boolean }`) toggles the experimental mining IPC socket. It defaults to off. Changing the setting restarts a running service. Runtime Information reads network and blockchain RPCs and displays the socket path when IPC is enabled.
 
-Recovery actions operate inside `testnet4/`; they do not clear wallets or configuration. IPC and the mainnet UTXO snapshot action are not exposed.
+Reindex Blockchain requests a full rebuild on the next daemon run. Reindex Chainstate rebuilds validation state and is unavailable on pruned nodes. Both can take substantial time. Stopped-service recovery actions remove the testnet peer list or a selected transaction, coinstats, or block-filter index. Bitcoin rebuilds an index after deletion if it is enabled.
+
+Recovery actions operate inside `testnet4/`; they do not clear wallets or configuration.
 
 ## Tasks
 
-Dependent services may create a task to configure pruning, indexes, ZMQ, or other supported fields. The package itself does not request interactive setup before starting. A configured onion-only node requires its Tor dependency.
+Dependent services may create a task to enable IPC or configure pruning, indexes, ZMQ, or other supported fields. The package itself does not request interactive setup before starting. A configured onion-only node requires its Tor dependency.
 
 ## Health Checks
 
 RPC readiness verifies the cookie and private listener; RPC Proxy checks the exported listener. Blockchain Sync reports headers, blocks, catch-up progress, or Bitcoin's startup step. Index Sync reports enabled indexes separately from blockchain synchronization, and Peers reports inbound/outbound connection counts.
 
-I2P probes the embedded router's control API. Tor and Clearnet checks describe configured transport availability and published addresses; their success does not independently prove that peers have connected over that transport. Use Peers and Runtime Information for connection evidence. I2P diagnostics filter known routine router chatter while retaining other output.
+The I2P health check uses the configured I2PControl port on loopback and the literal password from `i2pd.conf`. It authenticates again if the router rejects a cached token. Disabling I2PControl disables the check. I2P diagnostics filter known routine router chatter and retain authentication errors. Tor and Clearnet checks report configured transport availability and published addresses. Peers and Runtime Information show the current inbound and outbound counts.
 
 ## Backups and Restore
 
@@ -99,7 +109,7 @@ A restored node must download and rebuild the excluded data. Restore replaces th
 
 ## Limitations and Differences
 
-This package selects testnet4 and uses testnet ports, storage paths, and capacity defaults. It has no supported Core/Knots flavor-switching contract. It does not provide IPC or downloadable mainnet UTXO snapshots. Testnet coins have no monetary value.
+This package selects testnet4 and uses testnet ports, storage paths, and capacity defaults. It has no supported Core/Knots flavor-switching contract. Downloadable mainnet UTXO snapshots are unavailable. Testnet coins have no monetary value.
 
 The I2P router shares the service lifecycle. The RPC proxy is always present and handles JSON-RPC only. Builds on non-x86 architectures do not establish runtime validation on those architectures.
 
@@ -111,7 +121,7 @@ image: custom Dockerfile with verified upstream release binaries
 architectures: [x86_64, aarch64, riscv64]
 subcontainers: [bitcoind-sub, proxy-sub, i2pd-sub]
 volumes:
-  main: /root/.bitcoin
+  main: /root/.bitcoin # IPC dependents mount only the ipc subpath read-only
   i2pd: /home/i2pd
   public: null # not mounted by bitcoind; dependents mount it read-only (rpcVolumeId)
 file_models: [bitcoin.conf, store.json, i2pd.conf]
@@ -119,7 +129,7 @@ startos_managed_env_vars: []
 dependencies: [tor]
 interfaces:
   rpc: { type: api, port: 48332 }
-  peer: { type: p2p, port: 58333 } # Tor forwards to the bridge-only relay on 58335
+  peer: { type: p2p, port: 48333 } # container 58333, Tor forwards to the bridge-only relay on 58335
   # zmq: no interface; 38332 and 38333 bridge-only, bound only when ZMQ is enabled
   i2p-console: { type: ui, port: 7070 }
 actions:
@@ -130,6 +140,7 @@ actions:
     other-config,
     generate-rpcuser,
     delete-rpcauth,
+    ipc,
     runtime-info,
     autoconfig,
     generate-rpc-dependent,
