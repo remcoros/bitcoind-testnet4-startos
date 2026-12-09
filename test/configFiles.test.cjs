@@ -20,6 +20,7 @@ require.extensions['.ts'] = (module, filename) => {
 }
 
 const { bitcoinConfFile } = require('../startos/fileModels/bitcoin.conf.ts')
+const { autoconfig } = require('../startos/actions/config/autoconfig.ts')
 const {
   i2pdConfFile,
   readI2pControlPassword,
@@ -110,6 +111,67 @@ test('a final scalar negation survives an unrelated merge but not an edit', asyn
   assert.deepEqual(text.match(/^(?:no)?blocksonly=.*$/gm), ['blocksonly=1'])
 })
 
+test('an inherited boolean stays in the default scope across unrelated saves', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const path = join(dir, 'bitcoin.conf')
+  const conf = bitcoinConfFile.withPath(path)
+  await writeFile(
+    path,
+    testnet4Config('', 'noblocksonly=0\nincludeconf=other.conf\n'),
+  )
+  await writeFile(join(dir, 'other.conf'), '[testnet4]\nblocksonly=0\n')
+
+  await conf.merge({}, { dbcache: 512 })
+  const [defaults, network] = (await readFile(path, 'utf8')).split(
+    '[testnet4]\n',
+  )
+  assert.match(defaults, /^includeconf=other\.conf$/m)
+  assert.match(defaults, /^blocksonly=1$/m)
+  assert.doesNotMatch(network, /^(?:no)?blocksonly=/m)
+
+  await conf.merge({}, { blocksonly: false })
+  const [editedDefaults, editedNetwork] = (await readFile(path, 'utf8')).split(
+    '[testnet4]\n',
+  )
+  assert.doesNotMatch(editedDefaults, /^(?:no)?blocksonly=/m)
+  assert.match(editedNetwork, /^blocksonly=0$/m)
+})
+
+test('Auto-Configure can pin a value that matches an inherited default', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const path = join(dir, 'bitcoin.conf')
+  const conf = bitcoinConfFile.withPath(path)
+  await writeFile(
+    path,
+    testnet4Config('', 'txindex=1\nnoblocksonly=0\nincludeconf=other.conf\n'),
+  )
+  await writeFile(join(dir, 'other.conf'), '[testnet4]\ntxindex=0\n')
+  t.mock.method(bitcoinConfFile, 'read', (...args) => conf.read(...args))
+  t.mock.method(bitcoinConfFile, 'merge', (...args) => conf.merge(...args))
+
+  const effects = { eventId: 'auto-configure-txindex' }
+  const input = { txindex: true }
+  await autoconfig.getInput({ effects, prefill: input })
+  await autoconfig.run({ effects, input })
+
+  const [defaults, network] = (await readFile(path, 'utf8')).split(
+    '[testnet4]\n',
+  )
+  assert.match(defaults, /^blocksonly=1$/m)
+  assert.doesNotMatch(defaults, /^txindex=/m)
+  assert.match(network, /^txindex=1$/m)
+  assert.doesNotMatch(network, /^blocksonly=/m)
+})
+
+test('a save removes an invalid default that the form discarded', () => {
+  const parsed = bitcoinConfFile.validate(
+    bitcoinConfFile.readData(testnet4Config('', 'blockfilterindex=typo\n')),
+  )
+  assert.doesNotMatch(bitcoinConfFile.writeData(parsed), /^blockfilterindex=/m)
+})
+
 test('enabling pruning writes an explicit transaction index override', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
@@ -127,6 +189,26 @@ test('enabling pruning writes an explicit transaction index override', async (t)
   assert.match(text, /^prune=550$/m)
   assert.match(text, /^includeconf=other\.conf$/m)
   assert.deepEqual(text.match(/^(?:no)?txindex=.*$/gm), ['txindex=0'])
+})
+
+test('pruning pins txindex off even when the inherited default is off', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'bitcoin-conf-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const path = join(dir, 'bitcoin.conf')
+  const conf = bitcoinConfFile.withPath(path)
+  await writeFile(
+    path,
+    testnet4Config('', 'txindex=0\nincludeconf=other.conf\n'),
+  )
+  await writeFile(join(dir, 'other.conf'), '[testnet4]\ntxindex=1\n')
+
+  await conf.merge({}, { prune: 550 })
+
+  const [defaults, network] = (await readFile(path, 'utf8')).split(
+    '[testnet4]\n',
+  )
+  assert.doesNotMatch(defaults, /^txindex=/m)
+  assert.match(network, /^txindex=0$/m)
 })
 
 test('Core’s enabled block filter modes survive a save', () => {

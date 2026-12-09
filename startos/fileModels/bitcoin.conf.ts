@@ -75,6 +75,9 @@ const coreScalarShape = {
   peerblockfilters: iniBoolean,
   natpmp: iniBoolean,
 }
+const coreScalars = Object.keys(
+  coreScalarShape,
+) as (keyof typeof coreScalarShape)[]
 
 export const minPrune = 550
 // Upstream's 16 lets one dependent's idle keep-alive connections lock out every other RPC client.
@@ -221,6 +224,7 @@ const confValuePattern = {
 export const fullConfigSpec = sdk.InputSpec.of({
   raw: Value.hidden(shape),
   topLevel: Value.hidden(z.looseObject({}).catch({})),
+  inheritedScalars: Value.hidden(z.record(z.string(), z.boolean()).catch({})),
   persistmempool: Value.triState({
     name: i18n('Persist Mempool'),
     description: i18n('Save the mempool on shutdown and load on restart.'),
@@ -1055,31 +1059,45 @@ export const bitcoinConfFile = FileHelper.string(
       return {
         ...fileToForm(shape.parse({ ...inherited, ...active })),
         topLevel,
+        inheritedScalars: Object.fromEntries(
+          coreScalars
+            .filter((name) => Object.hasOwn(inherited, name))
+            .map((name) => [name, true]),
+        ),
       }
     },
     onWrite: (form) => {
       const conf = formToFile(form)
-      for (const name of Object.keys(coreScalarShape)) {
+      const topLevel = { ...form.topLevel }
+      const inheritedScalars = { ...form.inheritedScalars }
+      // Pruning requires an explicit network-level txindex=0.
+      if (conf.prune) inheritedScalars.txindex = false
+      for (const name of coreScalars) {
         const negated = `no${name}`
+        if (
+          inheritedScalars[name] &&
+          conf[name] !== undefined &&
+          conf[name] === coreScalarShape[name].parse(topLevel[name])
+        ) {
+          // A copied default would shadow a network setting from includeconf.
+          if (topLevel[negated] === '1') delete topLevel[name]
+          delete conf[name]
+          delete conf[negated]
+          continue
+        }
+        delete topLevel[name]
+        delete topLevel[negated]
         if (conf[negated] !== '1') continue
         // A later includeconf assignment can override a negation.
         if (conf[name] === false) delete conf[name]
         else delete conf[negated]
       }
-      // Move managed legacy peer and boolean settings into the active network
-      // section so old values cannot reappear when an option is cleared.
-      const topLevel = Object.fromEntries(
-        Object.entries(form.topLevel ?? {}).filter(([key]) => {
-          const name = settingName(key)
-          return (
-            name !== 'connect' &&
-            key !== 'addnode' &&
-            !Object.hasOwn(coreScalarShape, name)
-          )
-        }),
-      )
+      // Move legacy peer options to the section Core uses for them.
+      delete topLevel.connect
+      delete topLevel.noconnect
+      delete topLevel.addnode
       return toBitcoinConf({
-        ...topLevel,
+        ...stringifyPrimitives(topLevel),
         chain: 'testnet4',
         testnet4: stringifyPrimitives(conf),
       })
