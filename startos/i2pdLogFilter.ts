@@ -19,7 +19,7 @@ import { StringDecoder } from 'node:string_decoder'
  * construction, not by enumeration. Lines that pass are prefixed `[i2pd] `
  * so the survivors are attributable in the shared service log.
  *
- * The families come from i2pd 2.58.0 field exports and the 2.61.0 source.
+ * The families come from i2pd 2.58.0 field exports and the 3.0.0 source.
  * A bump of the pinned i2pd image can reword them, which fails open: a
  * reworded line no longer matches and the flood returns — see UPDATING.md
  * for the re-validation step that belongs to an i2pd bump.
@@ -97,6 +97,8 @@ const CHURN_FAMILIES: RegExp[] = [
   /^Garlic: Payload section AEAD decryption failed$/,
   /^Garlic: Incoming sessions come too often$/,
   /^ElGamal decrypt hash doesn't match$/,
+  // i2pd 3.0 logs RouterInfo's mandatory Token as unknown.
+  /^I2PControl: RouterInfo unknown request Token$/,
 ]
 
 export const CHURN_FAMILY_COUNT = CHURN_FAMILIES.length

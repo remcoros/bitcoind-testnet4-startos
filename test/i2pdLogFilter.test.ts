@@ -25,7 +25,7 @@ const DROPPED = [
   '12:10:00@939/warn - SSU2: TokenRequest AEAD verification failed',
   '12:11:00@939/warn - SSU2: SessionRequest message too short 47',
   '12:11:10@939/warn - SSU2: SessionCreated message too short 47',
-  // Message variants from i2pd 2.61.0 SSU2Session.cpp.
+  // Message variants from i2pd 3.0.0 SSU2Session.cpp.
   '12:11:20@939/warn - SSU2: SessionRequest message is too short 47',
   '12:11:30@939/warn - SSU2: SessionCreated message is too short 47',
   '12:11:40@939/warn - SSU2: SessionRequest version \x03 message too short 47',
@@ -72,6 +72,7 @@ const DROPPED = [
   '10:58:05@96/warn - Garlic: Payload section AEAD decryption failed',
   '10:58:20@96/error - Garlic: Incoming sessions come too often',
   "10:59:00@96/error - ElGamal decrypt hash doesn't match",
+  '03:03:13@603/error - I2PControl: RouterInfo unknown request Token',
   // Header-format drift must not blind the matcher: a leading date token,
   // fractional seconds, or an alphanumeric thread id still parses.
   '2026-08-24 12:44:05@235/warn - SSU2: Retry token is zero',
@@ -92,11 +93,14 @@ const KEPT = [
   '13:02:00@700/error - Reseed: Failed to reseed from https://reseed.i2p-projekt.de/',
   '13:03:00@235/warn - Transports: Clock skew 3600 seconds detected',
   '13:04:00@513/error - NetDb: Network database is empty',
+  '03:03:13@603/error - I2PControl: Authenticate - Invalid password',
+  '03:03:13@603/warn - I2PControl: Invalid or missing token for method RouterInfo',
   // Novel variants of dropped families: the anchoring must not swallow
   // a message with new failure detail appended.
   '13:05:00@96/warn - Streaming: Resend #3, giving up, closing session',
   '13:05:10@939/warn - SSU2: Unexpected message type 0 -- ABORTING, router shutting down',
   '13:05:20@96/error - SAM: Read error: Connection refused',
+  '13:05:30@603/error - I2PControl: RouterInfo unknown request i2p.router.uptime',
   'a line with no i2pd prefix at all',
 ]
 
