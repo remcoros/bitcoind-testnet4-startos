@@ -19,10 +19,7 @@ import { StringDecoder } from 'node:string_decoder'
  * construction, not by enumeration. Lines that pass are prefixed `[i2pd] `
  * so the survivors are attributable in the shared service log.
  *
- * The families are transcribed verbatim from i2pd 2.58.0 field exports.
- * A bump of the pinned i2pd image can reword them, which fails open: a
- * reworded line no longer matches and the flood returns — see UPDATING.md
- * for the re-validation step that belongs to an i2pd bump.
+ * Includes families from both i2pd 2.58.0 and 3.0.0. See `UPDATING.md`.
  */
 
 // One entry per observed weather family. Anchor to the full message: a
@@ -44,7 +41,9 @@ const CHURN_FAMILIES: RegExp[] = [
   /^SSU2: Unexpected PeerTest message SourceConnID=\d+ DestConnID=\d+$/,
   /^SSU2: RelayIntro unknown router to introduce$/,
   /^SSU2: TokenRequest AEAD verification failed$/,
-  /^SSU2: (SessionRequest|SessionCreated) message too short \d+$/,
+  /^SSU2: (SessionRequest|SessionCreated) message (is )?too short \d+$/,
+  // i2pd streams the uint8_t protocol version as a byte.
+  /^SSU2: SessionRequest version [\x03\x04] message too short \d+$/,
   /^SSU2: SessionCreated AEAD verification failed$/,
   // Peer-database maintenance.
   /^Profiling: No profile yet for \S+$/,
@@ -95,6 +94,8 @@ const CHURN_FAMILIES: RegExp[] = [
   /^Garlic: Payload section AEAD decryption failed$/,
   /^Garlic: Incoming sessions come too often$/,
   /^ElGamal decrypt hash doesn't match$/,
+  // i2pd 3.0 logs this even after accepting the required token.
+  /^I2PControl: RouterInfo unknown request Token$/,
 ]
 
 export const CHURN_FAMILY_COUNT = CHURN_FAMILIES.length

@@ -5,9 +5,10 @@ The `bitcoind` image is built from `Dockerfile`, which downloads the upstream re
 ## Determining the upstream version
 
 - **Bitcoin Core 31.x** — [bitcoin/bitcoin](https://github.com/bitcoin/bitcoin)
-  - Latest 31.x release tag:
+  - Latest published stable 31.x release tag:
     ```sh
-    gh release list -R bitcoin/bitcoin --limit 50 --json tagName -q '.[].tagName' | grep -E '^v31\.' | head -1
+    gh release list -R bitcoin/bitcoin --limit 50 --exclude-drafts --exclude-pre-releases \
+      --json tagName -q '.[].tagName' | grep -E '^v31\.[0-9]+(\.[0-9]+)?$' | sort -Vr | head -1
     ```
   - Current pin: `VERSION` build-arg under `images.bitcoind.source.dockerBuild.buildArgs` in `startos/manifest/index.ts`.
 
@@ -15,12 +16,13 @@ The `bitcoind` image is built from `Dockerfile`, which downloads the upstream re
 
 Pinned as `images.i2pd.source.dockerTag` in `startos/manifest/index.ts`: `purplei2p/i2pd:release-<version>` on Docker Hub. Releases are at <https://github.com/PurpleI2P/i2pd/releases>.
 
-The service-log filter's drop list (`startos/i2pdLogFilter.ts`) is transcribed verbatim from the pinned i2pd image's message wording, so an `i2pd` image bump can reword those messages. Fold any reworded families back into the list and its test corpus (`test/i2pdLogFilter.test.ts`). Compare the filter and its tests with the published Bitcoin packaging upstream when changing the image.
+The service-log filter (`startos/i2pdLogFilter.ts`) and test corpus (`test/i2pdLogFilter.test.ts`) match the exact wording of known i2pd messages. Compare both with the published Bitcoin packaging upstream when changing the image. Keep the patterns for earlier wording while a supported image still emits it.
 
 ## Applying the bump
 
 1. Bump `VERSION` in `startos/manifest/index.ts` under `images.bitcoind.source.dockerBuild.buildArgs`.
 2. If upstream rotated release signers, update `PINNED_FINGERPRINTS` in `Dockerfile` and refresh the keys in `assets/release-keys/`.
+3. Confirm each release archive contains `libexec/bitcoin-node`, which the package uses when IPC is enabled.
 
 ## Other images
 

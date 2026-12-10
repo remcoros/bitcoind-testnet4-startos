@@ -118,5 +118,6 @@ RUN apt-get update && \
 
 COPY --from=builder /build/bin/bitcoind ${BITCOIN_PREFIX}/bin/
 COPY --from=builder /build/bin/bitcoin-cli ${BITCOIN_PREFIX}/bin/
+COPY --from=builder /build/libexec/bitcoin-node ${BITCOIN_PREFIX}/libexec/
 
 EXPOSE 48332 48333

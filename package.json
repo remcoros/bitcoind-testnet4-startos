@@ -1,17 +1,13 @@
 {
   "name": "bitcoin-core-testnet-startos",
   "scripts": {
-    "test": "node --experimental-strip-types --test test/*.test.ts"
+    "test": "node --experimental-strip-types --test test/*.test.ts test/*.test.cjs"
   },
   "dependencies": {
-    "@start9labs/start-sdk": "4.1.0",
-    "diskusage": "^1.2.0",
+    "@start9labs/start-sdk": "5.0.0",
     "tor-startos": "github:Start9Labs/tor-startos#next"
   },
   "overrides": {
     "@start9labs/start-sdk": "$@start9labs/start-sdk"
-  },
-  "allowScripts": {
-    "diskusage@1.2.0": true
   }
 }

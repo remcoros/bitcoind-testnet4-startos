@@ -30,6 +30,7 @@ const dict = {
   'Background Validation': 26,
   'Every block is validated': 27,
   'Validating historical blocks: ${percentage}%': 28,
+  'No outbound peers configured (inbound: ${inbound})': 29,
 
   // interfaces.ts
   RPC: 100,
@@ -116,6 +117,8 @@ const dict = {
   'Node Runtime Info': 1102,
   Connections: 1103,
   'The number of peers connected (inbound and outbound)': 1104,
+  'IPC Socket Path': 1105,
+  'Unix socket path for IPC communication with Bitcoin Core. Other services can bind to this socket in their Docker configuration.': 1106,
   'Blockchain Info': 1107,
   'Block Height': 1108,
   'The current block height for the network': 1109,
@@ -170,7 +173,7 @@ const dict = {
   'Connect Peer': 1245,
   Connect: 1246,
   'Connect Nodes': 1247,
-  'Add addresses of nodes for Bitcoin to EXCLUSIVELY connect to.': 1248,
+  'Node addresses. The list can be empty.': 1248,
   "Must be either a domain name, or an IPv4 or IPv6 address. Be sure to include the port number, but do not include protocol scheme (eg 'http://').": 1249,
   'Add Node': 1250,
   'Add Nodes': 1251,
@@ -270,6 +273,7 @@ const dict = {
   "Tries to keep outbound traffic under the given target in MiB per 24h. Limit does not apply to peers with 'download' permission or blocks created within past week. 0 = no limit.": 1760,
   'Block Reserved Weight': 1761,
   'Block weight that block templates leave free for the coinbase transaction. Mining software that builds a large coinbase, such as a pool paying many outputs, needs more than the default.': 1762,
+  'Enable IPC': 1736,
   'Enable inter-process communication (IPC) via Unix socket. This allows other services to communicate with Bitcoin Core using a high-performance local socket connection. The socket path will be displayed in Runtime Information.': 1737,
   'IPC is an experimental feature. Only enable this if you know what you are doing with the IPC socket. An example use case would be Stratum v2 mining services.': 1738,
   'Changing this value will automatically restart the service.': 1742,
@@ -295,12 +299,13 @@ const dict = {
   'Starting the I2P router': 1962,
   'Building the network database': 1963,
   'No peers found. The router could not reach a reseed server, which usually means this server cannot resolve DNS. Check System > DNS Servers.': 1964,
-  'The I2P router reported error status ${status}': 1965,
+  'The I2P router reported error ${code}': 1965,
+  'I2PControl is disabled': 1966,
 
   // Common
   Configuration: 1800,
   Default: 2000,
-  '- Add Node: connect to these nodes in addition to the peers Bitcoin finds itself.\n- Connect: connect only to these nodes. Bitcoin makes no other outbound connections.': 2005,
+  '- Add Node: connect to these nodes in addition to the peers Bitcoin finds itself.\n- Connect: disable automatic outbound connections. Saving an existing Connect configuration keeps any hand-written addnode entries in bitcoin.conf.': 2005,
   'Bitcoin forgets the peers it has learned and finds new ones when it next starts, so connecting may take longer.': 2006,
 } as const
 
