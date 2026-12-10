@@ -13,6 +13,7 @@ import { generateRpcUser } from './generateRpcUser'
 import { generateRpcUserDependent } from './generateRpcUserDependent'
 import { reindexBlockchain } from './reindexBlockchain'
 import { reindexChainstate } from './reindexChainstate'
+import { ipc } from './ipc'
 import { runtimeInfo } from './runtimeInfo'
 export const actions = sdk.Actions.of()
   .addAction(mempoolConfig)
@@ -22,6 +23,7 @@ export const actions = sdk.Actions.of()
   .addAction(generateRpcUser)
   .addAction(generateRpcUserDependent)
   .addAction(otherConfig)
+  .addAction(ipc)
   .addAction(runtimeInfo)
   .addAction(autoconfig)
   .addAction(deleteBlockFilterIndex)

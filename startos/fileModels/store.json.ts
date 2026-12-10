@@ -5,6 +5,7 @@ export const shape = z.looseObject({
   reindexBlockchain: z.boolean().catch(false),
   reindexChainstate: z.boolean().catch(false),
   fullySynced: z.boolean().catch(false),
+  enableIpc: z.boolean().catch(false),
 })
 
 export const storeJson = FileHelper.json(

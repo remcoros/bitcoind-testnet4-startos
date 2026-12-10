@@ -1,6 +1,7 @@
 import { FileHelper, T, utils, z } from '@start9labs/start-sdk'
 import { statfs } from 'fs/promises'
 import { totalmem } from 'os'
+import { isDeepStrictEqual } from 'util'
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
 import {
@@ -37,16 +38,50 @@ const iniNumber = z
   .optional()
   .catch(undefined)
 
+const coreConfigBoolean = (value: string) =>
+  value === '' || !!Number(/^[ \t\r\n\v\f]*([+-]?\d+)/.exec(value)?.[1])
+
 const iniBoolean = z
   .union([
-    z.string().transform((s) => !!Number(s)),
+    z.string().transform(coreConfigBoolean),
     z.number().transform((n) => !!n),
     z.boolean(),
   ])
   .optional()
   .catch(undefined)
 
+const coreScalarShape = {
+  persistmempool: iniBoolean,
+  datacarrier: iniBoolean,
+  permitbaremultisig: iniBoolean,
+  v2transport: iniBoolean,
+  privatebroadcast: iniBoolean,
+  blocksonly: iniBoolean,
+  i2pacceptincoming: iniBoolean,
+  disablewallet: iniBoolean,
+  avoidpartialspends: iniBoolean,
+  coinstatsindex: iniBoolean,
+  txindex: iniBoolean,
+  peerbloomfilters: iniBoolean,
+  blockfilterindex: z
+    .union([
+      z.literal('basic'),
+      z.enum(['', '1', '0']).transform((value) => value !== '0'),
+      z.literal([0, 1]).transform(Boolean),
+      z.boolean(),
+    ])
+    .optional()
+    .catch(undefined),
+  peerblockfilters: iniBoolean,
+  natpmp: iniBoolean,
+}
+const coreScalars = Object.keys(
+  coreScalarShape,
+) as (keyof typeof coreScalarShape)[]
+
 export const minPrune = 550
+// Upstream's 16 lets one dependent's idle keep-alive connections lock out every other RPC client.
+export const defaultRpcMaxConnections = 64
 // Peer-local dependents must retain eviction capacity under Core's 50% relay quota.
 export const minConnections = 53
 
@@ -88,14 +123,12 @@ export const shape = z.looseObject({
   rpcservertimeout: iniNumber,
   rpcthreads: iniNumber,
   rpcworkqueue: iniNumber,
+  rpcmaxconnections: iniNumber,
 
   // Mempool
-  persistmempool: iniBoolean,
   maxmempool: iniNumber,
   mempoolexpiry: iniNumber,
-  datacarrier: iniBoolean,
   datacarriersize: iniNumber,
-  permitbaremultisig: iniBoolean,
   minrelaytxfee: iniNumber,
   bytespersigop: iniNumber,
 
@@ -106,9 +139,8 @@ export const shape = z.looseObject({
   onlynet: iniStringArray,
   externalip: iniStringArray,
   whitelist: iniStringArray,
-  v2transport: iniBoolean,
-  privatebroadcast: iniBoolean,
   connect: iniStringArray,
+  noconnect: z.enum(['0', '1']).optional().catch(undefined),
   addnode: iniStringArray,
   maxconnections: z
     .union([
@@ -120,13 +152,9 @@ export const shape = z.looseObject({
     .transform((v) => (v < minConnections ? minConnections : v))
     .optional()
     .catch(undefined),
-  blocksonly: iniBoolean,
   i2psam: z.literal(i2PSamAddress).optional().catch(undefined),
-  i2pacceptincoming: iniBoolean,
 
   // Wallet
-  disablewallet: iniBoolean,
-  avoidpartialspends: iniBoolean,
   discardfee: iniNumber,
 
   // ZMQ
@@ -143,7 +171,7 @@ export const shape = z.looseObject({
   assumevalid: iniString,
 
   // Other
-  blocknotify: iniString,
+  blocknotify: iniString.transform((value) => value || undefined),
   blockreservedweight: iniNumber,
   prune: z
     .union([
@@ -154,25 +182,10 @@ export const shape = z.looseObject({
     .pipe(z.number())
     .transform((v) => (v > 0 && v < minPrune ? minPrune : v))
     .catch(0),
-  coinstatsindex: iniBoolean,
-  txindex: iniBoolean,
-  peerbloomfilters: iniBoolean,
-  blockfilterindex: z
-    .union([
-      z.literal('basic'),
-      z.union([
-        z.string().transform((s) => !!Number(s)),
-        z.number().transform((n) => !!n),
-        z.boolean(),
-      ]),
-    ])
-    .optional()
-    .catch(undefined),
-  peerblockfilters: iniBoolean,
-  natpmp: iniBoolean,
   // Must-be-absent: this build logs "Ignoring unknown configuration value" for it on every start.
   consensusrules: z.undefined().optional().catch(undefined),
   maxuploadtarget: iniNumber,
+  ...coreScalarShape,
 })
 
 function stringifyPrimitives(a: unknown): any {
@@ -211,6 +224,7 @@ const confValuePattern = {
 export const fullConfigSpec = sdk.InputSpec.of({
   raw: Value.hidden(shape),
   topLevel: Value.hidden(z.looseObject({}).catch({})),
+  inheritedScalars: Value.hidden(z.record(z.string(), z.boolean()).catch({})),
   persistmempool: Value.triState({
     name: i18n('Persist Mempool'),
     description: i18n('Save the mempool on shutdown and load on restart.'),
@@ -393,7 +407,8 @@ export const fullConfigSpec = sdk.InputSpec.of({
         'If your node is already pruned increasing this value will require re-syncing your node. Switching from a full archival node to pruned will disable txindex (if enabled)',
       ),
       placeholder: null,
-      required: false,
+      // Configuration actions must not disable pruning on small disks.
+      required: smallDisk,
       default: smallDisk ? minPrune : 0,
       integer: true,
       units: 'MiB',
@@ -515,7 +530,7 @@ export const fullConfigSpec = sdk.InputSpec.of({
   connectpeer: Value.union({
     name: i18n('Connect Peer'),
     description: i18n(
-      '- Add Node: connect to these nodes in addition to the peers Bitcoin finds itself.\n- Connect: connect only to these nodes. Bitcoin makes no other outbound connections.',
+      '- Add Node: connect to these nodes in addition to the peers Bitcoin finds itself.\n- Connect: disable automatic outbound connections. Saving an existing Connect configuration keeps any hand-written addnode entries in bitcoin.conf.',
     ),
     default: 'addnode',
     variants: Variants.of({
@@ -526,10 +541,7 @@ export const fullConfigSpec = sdk.InputSpec.of({
             List.text(
               {
                 name: i18n('Connect Nodes'),
-                minLength: 1,
-                description: i18n(
-                  'Add addresses of nodes for Bitcoin to EXCLUSIVELY connect to.',
-                ),
+                description: i18n('Node addresses. The list can be empty.'),
               },
               {
                 patterns: [
@@ -635,7 +647,28 @@ export const fullConfigSpec = sdk.InputSpec.of({
     units: i18n('requests'),
     footnote: `${i18n('Default')}: 64 requests`,
   }),
+  rpcmaxconnections: Value.number({
+    name: i18n('Max RPC Connections'),
+    description: i18n(
+      'Set the maximum number of clients connected to the RPC and REST server at once. Services on this server that use Bitcoin, such as Electrs, each keep several connections open; once the limit is reached, every other client waits until one closes.',
+    ),
+    required: false,
+    default: null,
+    min: 16,
+    max: 1024,
+    integer: true,
+    units: i18n('connections'),
+    footnote: `${i18n('Default')}: ${defaultRpcMaxConnections}`,
+  }),
 })
+
+const connectZero = '0'
+
+const nonEmptyPeers = (peers?: (string | undefined)[]) =>
+  peers?.filter((peer): peer is string => !!peer) ?? []
+
+const connectTargets = (peers?: (string | undefined)[]) =>
+  nonEmptyPeers(peers).filter((peer) => peer !== connectZero)
 
 function fileToForm(
   input: z.infer<typeof shape>,
@@ -673,14 +706,18 @@ function fileToForm(
     onlynet,
     v2transport,
     privatebroadcast,
-    connect,
-    addnode,
     maxconnections,
     blocksonly,
     rpcservertimeout,
     rpcthreads,
     rpcworkqueue,
+    rpcmaxconnections,
   } = input
+
+  const connectMode = input.connect !== undefined
+  const peers = connectMode
+    ? connectTargets(input.connect)
+    : nonEmptyPeers(input.addnode)
 
   return {
     raw: input ?? {},
@@ -702,7 +739,7 @@ function fileToForm(
     txindex,
     coinstatsindex,
     wallet: {
-      enable: !disablewallet,
+      enable: disablewallet === undefined ? null : !disablewallet,
       avoidpartialspends,
       discardfee,
     },
@@ -713,7 +750,9 @@ function fileToForm(
     dbcache: dbcache ?? null,
     dbbatchsize: dbbatchsize ?? null,
     blockfilters: {
-      blockfilterindex: blockfilterindex === 'basic',
+      // Omitted prefill selects the action's default.
+      blockfilterindex:
+        blockfilterindex === undefined ? null : !!blockfilterindex,
       peerblockfilters,
     },
     peerbloomfilters,
@@ -730,25 +769,18 @@ function fileToForm(
     v2transport,
     privatebroadcast,
     connectpeer: {
-      selection:
-        connect !== undefined ? ('connect' as const) : ('addnode' as const),
-      value: {
-        peers:
-          connect !== undefined
-            ? [connect].flat().filter((x): x is string => x !== undefined)
-            : [addnode].flat().filter((x): x is string => x !== undefined),
-      },
+      selection: connectMode ? 'connect' : 'addnode',
+      value: { peers },
     },
     maxconnections,
     blocksonly,
     rpcservertimeout,
     rpcthreads,
     rpcworkqueue,
+    rpcmaxconnections,
   }
 }
 
-// @TODO: formToFile and fileToForm have no exhaustiveness check — if a new field
-// is added to fullConfigSpec, TypeScript won't warn that it's missing here.
 function formToFile(
   input: T.DeepPartial<typeof fullConfigSpec._TYPE>,
 ): z.infer<typeof shape> {
@@ -785,6 +817,7 @@ function formToFile(
     rpcservertimeout,
     rpcthreads,
     rpcworkqueue,
+    rpcmaxconnections,
   } = input
 
   // Networks the multiselect cannot represent — cjdns, or whatever bitcoind
@@ -805,6 +838,18 @@ function formToFile(
   const keepsI2p = !raw?.i2psam && selected.includes('i2p')
   const dropI2p = keepsI2p && withoutI2p.length > 0
   const onlynetOut = dropI2p ? withoutI2p : [...selected, ...unlisted]
+  const peers = nonEmptyPeers(connectpeer?.value?.peers)
+  const connect = connectpeer?.selection === 'connect' ? peers : undefined
+  const keepsDoubleNegative =
+    raw?.noconnect === '0' &&
+    isDeepStrictEqual(connect, connectTargets(raw.connect))
+  // Hand-written addnode entries stay beside a Connect list the file already had.
+  const addnode =
+    connectpeer?.selection === 'addnode'
+      ? peers
+      : connect && raw?.connect !== undefined
+        ? nonEmptyPeers(raw.addnode)
+        : undefined
 
   return {
     ...raw,
@@ -843,17 +888,21 @@ function formToFile(
     discardfee: wallet?.discardfee ?? undefined,
 
     // Other
-    txindex: prune ? false : (txindex ?? undefined),
+    // Pruning requires an explicit txindex=0, not an overridable negation.
+    ...(prune
+      ? { txindex: false, notxindex: undefined }
+      : { txindex: txindex ?? undefined }),
     coinstatsindex: coinstatsindex ?? undefined,
     peerbloomfilters: peerbloomfilters ?? undefined,
     peerblockfilters: blockfilters?.peerblockfilters ?? undefined,
+    // All-types mode skips validation of later index names.
     blockfilterindex:
       blockfilters?.blockfilterindex == null
         ? undefined
         : blockfilters.blockfilterindex
-          ? 'basic'
+          ? raw?.blockfilterindex || 'basic'
           : false,
-    blocknotify: blocknotify || undefined,
+    blocknotify: blocknotify ?? undefined,
     blockreservedweight: blockreservedweight ?? undefined,
     blockreconstructionextratxn: blockreconstructionextratxn ?? undefined,
     prune: prune ?? 0,
@@ -879,14 +928,14 @@ function formToFile(
     privatebroadcast: privatebroadcast ?? undefined,
     onlynet: onlynetOut.length ? onlynetOut : undefined,
     i2psam: keepsI2p && !dropI2p ? i2PSamAddress : raw?.i2psam,
-    connect:
-      connectpeer?.selection === 'connect'
-        ? (connectpeer.value?.peers?.filter((a) => !!a) as string[] | undefined)
+    connect: connect?.length ? connect : undefined,
+    // Older package revisions cannot read connect=0.
+    noconnect: keepsDoubleNegative
+      ? '0'
+      : connect?.length === 0
+        ? '1'
         : undefined,
-    addnode:
-      connectpeer?.selection === 'addnode'
-        ? (connectpeer.value?.peers?.filter((a) => !!a) as string[] | undefined)
-        : undefined,
+    addnode,
     maxconnections: maxconnections ?? undefined,
     blocksonly: blocksonly ?? undefined,
 
@@ -894,28 +943,74 @@ function formToFile(
     rpcservertimeout: rpcservertimeout ?? undefined,
     rpcthreads: rpcthreads ?? undefined,
     rpcworkqueue: rpcworkqueue ?? undefined,
+    rpcmaxconnections: rpcmaxconnections ?? defaultRpcMaxConnections,
+  }
+}
+
+const settingName = (key: string) => (key.startsWith('no') ? key.slice(2) : key)
+
+type CoreSettings = Map<string, (string | true)[]>
+
+function applyCoreSettings(
+  conf: Record<string, unknown>,
+  settings: CoreSettings,
+) {
+  for (const [name, values] of settings) {
+    if (name === 'connect') {
+      conf.connect = values.filter((peer) => typeof peer === 'string')
+      if (values.includes(true)) conf.noconnect = '0'
+    } else {
+      // Core reads the first scalar value after the last negation.
+      conf[name] = values[0] ?? false
+      if (!values.length) conf[`no${name}`] = '1'
+    }
   }
 }
 
 // Mirrors bitcoind's parser, which keeps quotes and backslashes as written.
 function fromBitcoinConf(text: string) {
+  // Core preserves vertical tabs and form feeds in config tokens.
+  const trim = (s: string) => s.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')
   const conf: Record<string, unknown> = {}
   const sections: Record<string, Record<string, unknown>> = {}
+  const defaultSettings: CoreSettings = new Map()
+  const testnetSettings: CoreSettings = new Map()
   let entries = conf
   for (const line of text.split('\n')) {
-    const entry = line.split('#')[0].trim()
+    const entry = trim(line.split('#')[0])
     if (entry.startsWith('[') && entry.endsWith(']')) {
       entries = sections[entry.slice(1, -1)] ??= {}
       continue
     }
     const eq = entry.indexOf('=')
     if (eq === -1) continue
-    const key = entry.slice(0, eq).trim()
-    const value = entry.slice(eq + 1).trim()
+    const key = trim(entry.slice(0, eq))
+    const value = trim(entry.slice(eq + 1))
+    const name = settingName(key)
+    const settings =
+      entries === conf
+        ? defaultSettings
+        : entries === sections.testnet4
+          ? testnetSettings
+          : undefined
+    if (
+      settings &&
+      (name === 'connect' || Object.hasOwn(coreScalarShape, name))
+    ) {
+      // Core treats double negation as the literal value "1".
+      const setting = name === key ? value : !coreConfigBoolean(value)
+      const values = settings.get(name) ?? []
+      if (setting === false) values.length = 0
+      else values.push(setting)
+      settings.set(name, values)
+      continue
+    }
     entries[key] = Object.hasOwn(entries, key)
       ? [entries[key], value].flat()
       : value
   }
+  applyCoreSettings(conf, defaultSettings)
+  if (sections.testnet4) applyCoreSettings(sections.testnet4, testnetSettings)
   for (const [name, section] of Object.entries(sections)) conf[name] ??= section
   return conf
 }
@@ -949,25 +1044,63 @@ export const bitcoinConfFile = FileHelper.string(
   fullConfigSpec.partialValidator,
   {
     onRead: (text: string): typeof fullConfigSpec._PARTIAL => {
-      const { testnet4, ...topLevel } = fromBitcoinConf(text)
+      const { testnet4 = {}, ...topLevel } = fromBitcoinConf(text)
+      const active = testnet4 as Record<string, unknown>
       const inherited = Object.fromEntries(
-        Object.entries(topLevel).filter(([key]) => key in shape.shape),
+        Object.entries(topLevel).filter(([key]) => {
+          const name = settingName(key)
+          return (
+            (Object.hasOwn(shape.shape, key) ||
+              Object.hasOwn(coreScalarShape, name)) &&
+            !Object.hasOwn(active, name)
+          )
+        }),
       )
       return {
-        ...fileToForm(
-          shape.parse({
-            ...inherited,
-            ...(testnet4 as Record<string, unknown> | undefined),
-          }),
-        ),
+        ...fileToForm(shape.parse({ ...inherited, ...active })),
         topLevel,
+        inheritedScalars: Object.fromEntries(
+          coreScalars
+            .filter((name) => Object.hasOwn(inherited, name))
+            .map((name) => [name, true]),
+        ),
       }
     },
-    onWrite: (form) =>
-      toBitcoinConf({
-        ...form.topLevel,
+    onWrite: (form) => {
+      const conf = formToFile(form)
+      const topLevel = { ...form.topLevel }
+      const inheritedScalars = { ...form.inheritedScalars }
+      // Pruning requires an explicit network-level txindex=0.
+      if (conf.prune) inheritedScalars.txindex = false
+      for (const name of coreScalars) {
+        const negated = `no${name}`
+        if (
+          inheritedScalars[name] &&
+          conf[name] !== undefined &&
+          conf[name] === coreScalarShape[name].parse(topLevel[name])
+        ) {
+          // A copied default would shadow a network setting from includeconf.
+          if (topLevel[negated] === '1') delete topLevel[name]
+          delete conf[name]
+          delete conf[negated]
+          continue
+        }
+        delete topLevel[name]
+        delete topLevel[negated]
+        if (conf[negated] !== '1') continue
+        // A later includeconf assignment can override a negation.
+        if (conf[name] === false) delete conf[name]
+        else delete conf[negated]
+      }
+      // Move legacy peer options to the section Core uses for them.
+      delete topLevel.connect
+      delete topLevel.noconnect
+      delete topLevel.addnode
+      return toBitcoinConf({
+        ...stringifyPrimitives(topLevel),
         chain: 'testnet4',
-        testnet4: stringifyPrimitives(formToFile(form)),
-      }),
+        testnet4: stringifyPrimitives(conf),
+      })
+    },
   },
 )

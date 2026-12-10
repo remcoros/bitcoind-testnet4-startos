@@ -49,5 +49,20 @@ export const autoconfig = sdk.Action.withInput(
   async ({ effects }) => bitcoinConfFile.read().once(),
 
   // execution function
-  ({ effects, input }) => bitcoinConfFile.merge(effects, input),
+  ({ effects, input }) => {
+    // A dependent's request is explicit even when it matches a global default.
+    const requestedScalars = {
+      txindex: input.txindex,
+      coinstatsindex: input.coinstatsindex,
+      peerbloomfilters: input.peerbloomfilters,
+      blockfilterindex: input.blockfilters?.blockfilterindex,
+      peerblockfilters: input.blockfilters?.peerblockfilters,
+      disablewallet: input.wallet?.enable,
+    }
+    const inheritedScalars: Record<string, boolean> = {}
+    for (const [name, value] of Object.entries(requestedScalars)) {
+      if (value !== undefined) inheritedScalars[name] = false
+    }
+    return bitcoinConfFile.merge(effects, { ...input, inheritedScalars })
+  },
 )
