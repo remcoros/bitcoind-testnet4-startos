@@ -1,5 +1,5 @@
 import { bitcoinConfFile } from '../fileModels/bitcoin.conf'
-import { storeJson } from '../fileModels/store.json'
+import { scheduleReindex } from '../fileModels/store.json'
 import { sdk } from '../sdk'
 import { i18n } from '../i18n'
 
@@ -25,18 +25,7 @@ export const reindexChainstate = sdk.Action.withoutInput(
 
   // execution function
   async ({ effects }) => {
-    await storeJson.merge(effects, {
-      reindexChainstate: true,
-      fullySynced: false,
-    })
-
-    const status = await sdk
-      .getStatus(effects, { packageId: 'bitcoind-testnet' })
-      .once()
-
-    if (status?.desired.main === 'running') {
-      await sdk.restart(effects)
-
+    if (await scheduleReindex(effects, 'chainstate')) {
       return {
         version: '1',
         title: i18n('Success'),
@@ -55,3 +44,12 @@ export const reindexChainstate = sdk.Action.withoutInput(
     }
   },
 )
+
+export const reindexChainstateTaskId = `${sdk.manifest.id}:${reindexChainstate.id}`
+
+// A chainstate-only task must not block startup in prune mode.
+export const retireChainstateTaskOnPrune = sdk.setupOnInit(async (effects) => {
+  if (await bitcoinConfFile.read((conf) => !!conf.prune).const(effects)) {
+    await sdk.action.clearTask(effects, reindexChainstateTaskId)
+  }
+})

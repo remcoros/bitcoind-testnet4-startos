@@ -312,6 +312,10 @@ export default {
     1965: 'El enrutador I2P informó del estado de error ${status}',
     2005: '- Agregar nodo: conecta con estos nodos además de con los pares que Bitcoin encuentra por sí mismo.\n- Conectar: desactiva las conexiones salientes automáticas. Al guardar una configuración que ya está en modo Conectar, se conservan las entradas addnode añadidas manualmente en bitcoin.conf.',
     2006: 'Bitcoin olvida los pares que ha conocido y busca otros nuevos al iniciarse de nuevo, por lo que la conexión puede tardar más.',
+    2007: 'Bitcoin encontró un bloque dañado en el disco. Esto puede indicar un fallo de hardware, como la memoria.',
+    2008: 'Bitcoin encontró datos de bloques ilegibles o dañados.',
+    2009: 'Bitcoin no pudo cargar su base de datos chainstate.',
+    2010: 'La poda está activada, por lo que el chainstate solo puede reconstruirse con Reindexar blockchain.',
   } satisfies LangDict,
   de_DE: {
     // main.ts
@@ -624,6 +628,10 @@ export default {
     1965: 'Der I2P-Router meldete den Fehlerstatus ${status}',
     2005: '- Knoten hinzufügen: verbindet sich zusätzlich zu den Peers, die Bitcoin selbst findet, mit diesen Knoten.\n- Verbinden: deaktiviert automatische ausgehende Verbindungen. Beim Speichern einer bestehenden Konfiguration im Modus Verbinden bleiben manuell eingetragene addnode-Einträge in bitcoin.conf erhalten.',
     2006: 'Bitcoin vergisst die Peers, die es kennengelernt hat, und sucht beim nächsten Start neue, daher kann der Verbindungsaufbau länger dauern.',
+    2007: 'Bitcoin hat einen beschädigten Block auf dem Datenträger gefunden. Das kann auf defekte Hardware wie den Arbeitsspeicher hindeuten.',
+    2008: 'Bitcoin hat unlesbare oder beschädigte Blockdaten gefunden.',
+    2009: 'Bitcoin konnte seine Chainstate-Datenbank nicht laden.',
+    2010: 'Pruning ist aktiviert, daher kann der Chainstate nur mit „Blockchain neu indizieren“ neu aufgebaut werden.',
   } satisfies LangDict,
   pl_PL: {
     // main.ts
@@ -936,6 +944,10 @@ export default {
     1965: 'Router I2P zgłosił status błędu ${status}',
     2005: '- Dodaj węzeł: łączy się z tymi węzłami oprócz peerów, które Bitcoin znajduje sam.\n- Połącz: wyłącza automatyczne połączenia wychodzące. Zapisanie istniejącej konfiguracji w trybie Połącz zachowuje wpisy addnode dodane ręcznie w bitcoin.conf.',
     2006: 'Bitcoin zapomina poznane peery i przy następnym uruchomieniu szuka nowych, więc nawiązanie połączeń może potrwać dłużej.',
+    2007: 'Bitcoin znalazł uszkodzony blok na dysku. Może to wskazywać na awarię sprzętu, na przykład pamięci.',
+    2008: 'Bitcoin znalazł nieczytelne lub uszkodzone dane bloków.',
+    2009: 'Bitcoin nie mógł wczytać bazy danych chainstate.',
+    2010: 'Przycinanie jest włączone, więc chainstate można odbudować tylko przez „Przeindeksuj blockchain”.',
   } satisfies LangDict,
   fr_FR: {
     // main.ts
@@ -1248,5 +1260,9 @@ export default {
     1965: "Le routeur I2P a signalé le statut d'erreur ${status}",
     2005: "- Ajouter un nœud : se connecte à ces nœuds en plus des pairs que Bitcoin trouve lui-même.\n- Connecter : désactive les connexions sortantes automatiques. L'enregistrement d'une configuration déjà en mode Connecter conserve les entrées addnode ajoutées manuellement dans bitcoin.conf.",
     2006: "Bitcoin oublie les pairs qu'il a appris et en cherche de nouveaux à son prochain démarrage ; la connexion peut donc prendre plus de temps.",
+    2007: 'Bitcoin a trouvé un bloc corrompu sur le disque. Cela peut indiquer une panne matérielle, par exemple de la mémoire.',
+    2008: 'Bitcoin a trouvé des données de blocs illisibles ou corrompues.',
+    2009: 'Bitcoin n’a pas pu charger sa base de données chainstate.',
+    2010: 'L’élagage est activé : le chainstate ne peut être reconstruit qu’avec « Réindexer la blockchain ».',
   } satisfies LangDict,
 }
