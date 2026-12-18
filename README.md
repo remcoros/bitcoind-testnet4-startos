@@ -95,6 +95,8 @@ Recovery actions operate inside `testnet4/`; they do not clear wallets or config
 
 Dependent services may create a task to enable IPC or configure pruning, indexes, ZMQ, or other supported fields. The package itself does not request interactive setup before starting. A configured onion-only node requires its Tor dependency.
 
+When bitcoind exits on a diagnostic listed in `startos/fatalErrorMessages.json`, the package raises a critical task for the reindex that repairs it: Reindex Blockchain for a corrupt or unreadable block or a corrupted block database, Reindex Chainstate for an unsupported chainstate format or a failed replay on an unpruned node. A critical task holds the service stopped instead of letting it restart into the same error. Core's generic advice to reindex, which also follows a clock error, does not raise a task. Running Reindex Blockchain clears a pending Reindex Chainstate task, enabling pruning clears one, and a chainstate rebuild is never launched in prune mode; if Core rejects one anyway (pruning from an `includeconf` file), the task asks for Reindex Blockchain. A reindex action restarts Bitcoin only when it is running; one held stopped by a task starts on its own once the task clears.
+
 ## Health Checks
 
 RPC readiness verifies the cookie and private listener; RPC Proxy checks the exported listener. Blockchain Sync reports headers, blocks, catch-up progress, or Bitcoin's startup step. Index Sync reports enabled indexes separately from blockchain synchronization, and Peers reports inbound/outbound connection counts.
@@ -151,7 +153,12 @@ actions:
     delete-coinstats-index,
     delete-block-filter-index,
   ]
-tasks: [dependent autoconfiguration]
+tasks:
+  [
+    dependent autoconfiguration,
+    reindex-blockchain (critical),
+    reindex-chainstate (critical),
+  ]
 health_checks:
   [bitcoind, proxy, sync-progress, index-sync, peers, i2pd, tor, clearnet]
 backup_volumes: [main, i2pd]

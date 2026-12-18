@@ -29,3 +29,7 @@ The service-log filter (`startos/i2pdLogFilter.ts`) and test corpus (`test/i2pdL
 The RPC proxy is pinned in `images.proxy.source.dockerTag` to a published tag from [Start9Labs/btc-rpc-proxy](https://github.com/Start9Labs/btc-rpc-proxy/releases). Check testnet4 network detection, cookie rotation, and pruned-block fetching when changing that pin.
 
 The Python helper is pinned in `images.python.source.dockerTag` to the official Alpine-based Python image. It runs only the Bitcoin RPC credential generator. Confirm all declared architecture manifests exist before updating either image.
+
+## Reindex diagnostics
+
+The image build fails with `MISSING FROM <binary>: <message>` when a binary lacks a diagnostic in `startos/fatalErrorMessages.json`. Check the corresponding error path in the release source. Update the diagnostic and its fixture in `test/fatalErrors.test.ts` if the wording changed; remove the entry if it no longer identifies a failure that warrants reindexing. The build checks for the string in the binary, not whether the daemon prints it to stderr.
