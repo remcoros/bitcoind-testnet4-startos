@@ -19,7 +19,7 @@ This package runs Bitcoin Core connected to the Bitcoin testnet4 network. It is 
 - **Generate RPC User Credentials** - Create login details for an external application.
 - **Delete RPC Users** - Remove credentials that are no longer needed.
 
-The delete and reindex actions are recovery tools. Use them only when Bitcoin Core reports corrupted data or you understand the rebuild they will trigger. Reindexing can take a long time.
+The delete and reindex actions are recovery tools. Use them only when Bitcoin Core reports corrupted data or you understand the rebuild they will trigger. Reindexing can take a long time. When Bitcoin detects corrupt block data or a chainstate that needs rebuilding, StartOS may show a reindex task and keep Bitcoin stopped until you run it. If corrupt blocks keep returning, check the hardware, including memory and storage.
 
 ## RPC access
 
