@@ -7,15 +7,15 @@ export const current = VersionInfo.of({
   version: '32.1:5',
   releaseNotes: {
     en_US:
-      'Bitcoin uses less memory, especially after running for a long time.',
+      'Once synced, Bitcoin uses less memory, especially after running for a long time.',
     es_ES:
-      'Bitcoin usa menos memoria, sobre todo tras mucho tiempo en funcionamiento.',
+      'Una vez sincronizado, Bitcoin usa menos memoria, sobre todo tras mucho tiempo en funcionamiento.',
     de_DE:
-      'Bitcoin benötigt weniger Arbeitsspeicher, besonders nach längerer Laufzeit.',
+      'Nach der Synchronisierung benötigt Bitcoin weniger Arbeitsspeicher, besonders nach längerer Laufzeit.',
     pl_PL:
-      'Bitcoin zużywa mniej pamięci, zwłaszcza po długim czasie działania.',
+      'Po zsynchronizowaniu Bitcoin zużywa mniej pamięci, zwłaszcza po długim czasie działania.',
     fr_FR:
-      'Bitcoin utilise moins de mémoire, surtout après une longue période de fonctionnement.',
+      'Une fois synchronisé, Bitcoin utilise moins de mémoire, surtout après une longue période de fonctionnement.',
   },
   migrations: {
     up: async () => {},
