@@ -21,7 +21,7 @@ This package runs a Bitcoin testnet4 node independently of the mainnet Bitcoin p
 
 ## Image and Container Runtime
 
-The custom Debian image downloads the upstream Guix-built binaries. The build verifies the archive checksum against attestations from at least five distinct pinned release signers. Bitcoin runs `bitcoind` by default and switches to `/opt/bitcoin/libexec/bitcoin-node` when IPC is enabled. Both allow five minutes for shutdown.
+The custom Debian image downloads the upstream Guix-built binaries. The build verifies the archive checksum against attestations from at least five distinct pinned release signers. Bitcoin runs `bitcoind` by default and switches to `/opt/bitcoin/libexec/bitcoin-node` when IPC is enabled. Both allow five minutes for shutdown. Starts with `fullySynced` set, which a reindex clears, run with `MALLOC_ARENA_MAX=1`, per Core's `doc/reduce-memory.md`.
 
 Additional images supply the RPC proxy, Python for RPC credential generation, and the embedded I2P router. Bitcoin supports x86_64, aarch64, and riscv64; the I2P image uses emulation where no native image exists.
 
@@ -127,7 +127,8 @@ volumes:
   i2pd: /home/i2pd
   public: null # not mounted by bitcoind; dependents mount it read-only (rpcVolumeId)
 file_models: [bitcoin.conf, store.json, i2pd.conf]
-startos_managed_env_vars: []
+startos_managed_env_vars:
+  - MALLOC_ARENA_MAX # the node daemon only, on starts with fullySynced set
 dependencies: [tor]
 interfaces:
   rpc: { type: api, port: 48332 }
